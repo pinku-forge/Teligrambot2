@@ -171,7 +171,11 @@ def start_ticker(application):
     async def loop():
         while True:
             try:
-                await run_due(get_ctx(SimpleNamespace(application=application, bot_data=application.bot_data)), application.bot, datetime.now(IST))
+                ctx = get_ctx(SimpleNamespace(application=application))
+                await run_due(ctx, application.bot, datetime.now(IST))
+                from novamind.handlers.group import tick
+
+                await tick(ctx, application.bot)
             except Exception as exc:
                 logger.warning("Scheduler error: %s", type(exc).__name__)
             await asyncio.sleep(30)

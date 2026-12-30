@@ -16,6 +16,7 @@ from novamind.db.migrations import LATEST_VERSION
 from novamind.db.repo import Repository, cleanup_loop
 from novamind.handlers.extras import register_extra_handlers, start_ticker
 from novamind.handlers import AppContext
+from novamind.handlers.group import register_group_handlers
 from novamind.handlers.admin import register_admin_handlers
 from novamind.handlers.models import register_model_handlers
 from novamind.handlers.user import register_user_handlers
@@ -44,7 +45,12 @@ USER_COMMANDS = [
         ("truth", "Truth question"), ("dare", "Dare"), ("wyr", "Would you rather"), ("roast", "Friendly roast"),
         ("ship", "Ship two names"), ("poll", "Make a poll"), ("qr", "QR code"), ("upiqr", "UPI QR (private)"),
         ("style", "Stylish text"), ("id", "My Telegram ID"), ("password", "Strong password (private)"),
-        ("schedule", "Daily message"), ("react", "Reactions on/off"))],
+        ("schedule", "Daily message"), ("react", "Reactions on/off"), ("rules", "Group rules"),
+        ("warn", "Warn (admin, reply)"), ("mute", "Mute (admin, reply)"), ("unmute", "Unmute (admin)"),
+        ("kick", "Kick (admin)"), ("ban", "Ban (admin)"), ("filter", "Auto reply (admin)"), ("welcome", "Welcome on/off"),
+        ("antispam", "Anti-spam on/off"), ("captcha", "Captcha on/off"), ("report", "Alert admins"), ("top", "Today's top chatters"),
+        ("tagall", "Tag members (admin)"), ("remind", "Set a reminder"), ("sticker", "Photo to sticker"), ("afk", "Away status"),
+        ("mode", "Chat style"), ("lang", "Language"), ("remember", "Remember a fact"), ("forget", "Forget facts"), ("mydata", "My saved data"))],
     BotCommand("reset", "Clear chat memory"),
     BotCommand("model", "Choose the AI model (try /model smart)"),
     BotCommand("models", "List the free AI models available"),
@@ -186,6 +192,7 @@ def build_application(ctx: AppContext) -> Application:
         .build()
     )
     application.bot_data["ctx"] = ctx
+    register_group_handlers(application)
     register_extra_handlers(application)
     register_user_handlers(application)
     register_model_handlers(application)

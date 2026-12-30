@@ -13,6 +13,7 @@ from telegram.ext import CommandHandler, ContextTypes, MessageHandler, filters
 
 from novamind.ai.groq import SYSTEM_PROMPT, fetch_image
 from novamind.ai.images import create_image, enhance_prompt
+from novamind.handlers.group import persona
 from novamind.ai.text import IDENTITY_Q, clean_latex, fix_identity, split_message
 from novamind.db.client import DatabaseError
 from novamind.handlers import AppContext, get_ctx
@@ -40,6 +41,8 @@ HELP_TEXT = (
     "/qr /upiqr /style /id /password - tools\n"
     "/schedule 09:00 <message> - daily message\n"
     "/react on|off - emoji reactions\n"
+    "Group: /rules /setrules /welcome /warn /mute /unmute /kick /ban /filter /filters /stopfilter /antispam /captcha /report /top /tagall\n"
+    "Personal: /mode /lang /remember /forget /mydata /afk /remind /sticker\n"
     "Voice note or photo - I can understand them (voice is sent to Groq, photos to Google; do not send ID or bank photos)\n"
     "/reset - clear my memory of this chat\n"
     "/model - see or change the AI model (try /model smart)\n"
@@ -240,7 +243,7 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
                 text, history, user_id=user_id, chat_id=chat_id, pref=pref, force=force_search
             )
         if outcome is None or outcome.kind not in (ANSWER, FAILED):
-            messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
+            messages = [{"role": "system", "content": SYSTEM_PROMPT + await persona(ctx.repo, user_id)}] + history
             messages.append({"role": "user", "content": text})
             if ctx.ai is None:
                 ai = AIResult(error="No AI provider is configured.")
