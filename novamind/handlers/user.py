@@ -31,6 +31,16 @@ HELP_TEXT = (
     "/image <description> - generate an image\n"
     "/search <question> - search the live web (I also do this automatically for news, scores, "
     "weather, prices and other current topics)\n"
+    "/translate <text> - translate (Hindi/English or any language)\n"
+    "/summary <text> - short summary\n"
+    "/explain <topic> - simple explanation\n"
+    "/quiz <topic> - 5-question quiz\n"
+    "/write <request> - captions, bios, messages, applications\n"
+    "/truth /dare /wyr /roast /ship /poll - group fun\n"
+    "/qr /upiqr /style /id /password - tools\n"
+    "/schedule 09:00 <message> - daily message\n"
+    "/react on|off - emoji reactions\n"
+    "Voice note or photo - I can understand them (voice is sent to Groq, photos to Google; do not send ID or bank photos)\n"
     "/reset - clear my memory of this chat\n"
     "/model - see or change the AI model (try /model smart)\n"
     "/model fallback on|off|status - switch to another free model when yours is temporarily unavailable\n"
@@ -275,6 +285,84 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
     await send_long_message(msg, clean_latex(reply) + suffix)
 
 
+TASKS = {
+    "translate": (
+        "<language (optional)> <text>",
+        "Translate the text. If it starts with a target language name, use that language; otherwise translate "
+        "Hindi to English, and English or Hinglish to Hindi. Reply with the translation only.",
+    ),
+    "summary": ("<text>", "Summarise the text in a few short bullet points, in the same language as the text."),
+    "explain": ("<topic>", "Explain this topic very simply in easy Hinglish with one everyday example."),
+    "quiz": (
+        "<topic>",
+        "Make a 5-question multiple-choice quiz on this topic, options A-D. Do not reveal the answers yet; "
+        "ask the user to reply with them, then check them.",
+    ),
+    "write": ("<what to write>", "Write what the user asks for (caption, bio, message, application), ready to copy."),
+    "truth": ("", "Give one fun, clean truth question for a friends group, in Hinglish."),
+    "dare": ("", "Give one safe, harmless, clean dare that can be done in a chat group, in Hinglish."),
+    "wyr": ("", "Give one fun 'would you rather' question in Hinglish with two options."),
+    "roast": ("<name>", "Write a short playful roast of this person in Hinglish. No slurs, no abuse, nothing about body, caste, religion, gender, family or other personal traits."),
+    "poll": ("<topic>", "Make a poll about this topic. Reply with exactly 5 plain lines: the question, then 4 short options. No numbering."),
+}
+
+
+async def task_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/translate, /summary, /explain, /quiz and /write. Works on typed text or a replied-to message."""
+    ctx = get_ctx(context)
+    msg = update.effective_message
+    user = update.effective_user
+    chat_obj = update.effective_chat
+    if msg is None or user is None or chat_obj is None or not msg.text:
+        return
+    parts = msg.text.split(maxsplit=1)
+    name = parts[0][1:].split("@")[0].lower()
+    usage, instruction = TASKS[name]
+    text = parts[1].strip() if len(parts) > 1 else ""
+    quoted = msg.reply_to_message
+    if quoted is not None:
+        original = quoted.text or quoted.caption or ""
+        text = f"{text}\n\n{original}".strip() if original else text
+    if name == "roast" and quoted is not None and quoted.from_user is not None:
+        text = quoted.from_user.first_name
+    if not text and not usage:
+        text = name
+    if not text:
+        await msg.reply_text(f"Usage: /{name} {usage}\nYa kisi message pe reply karke /{name} bhejo.")
+        return
+    if ctx.too_fast(user.id, "chat", ctx.config.chat_cooldown):
+        await msg.reply_text("Thoda slow, ek ek karke bhejo.")
+        return
+    if ctx.ai is None:
+        await msg.reply_text("No AI provider is configured.")
+        return
+    text = text[: ctx.config.max_input_chars]
+    messages = [
+        {"role": "system", "content": f"{SYSTEM_PROMPT} Current task: {instruction}"},
+        {"role": "user", "content": text},
+    ]
+    stop = asyncio.Event()
+    typing_task = asyncio.create_task(keep_typing(msg.chat, ChatAction.TYPING, stop))
+    try:
+        ai = await ctx.ai.complete(messages, user_id=user.id, pref=await _pref(ctx, user.id))
+    finally:
+        stop.set()
+        await typing_task
+    if ai.text is None:
+        await msg.reply_text(ai.error or "Something went wrong. Please try again.")
+        return
+    # Keep it in chat memory so follow-ups (such as quiz answers) work.
+    remembered = f"/{name} {text}"
+    ctx.repo.remember_exchange(chat_obj.id, remembered, ai.text)
+    ctx.spawn(_persist_exchange(ctx, chat_obj.id, user.id, remembered, ai.text), "persist-exchange")
+    if name == "poll":
+        lines = [line.strip() for line in ai.text.splitlines() if line.strip()]
+        if len(lines) >= 3:
+            await msg.reply_poll(lines[0][:300], [line[:100] for line in lines[1:5]])
+            return
+    await send_long_message(msg, clean_latex(ai.text) + (f"\n\n{ai.notice}" if ai.notice else ""))
+
+
 _image_usage: dict = {}
 
 
@@ -347,4 +435,5 @@ def register_user_handlers(application: Any) -> None:
     application.add_handler(CommandHandler("reset", reset_cmd))
     application.add_handler(CommandHandler("search", search_cmd))
     application.add_handler(CommandHandler(["image", "imagine"], generate_image))
+    application.add_handler(CommandHandler(list(TASKS), task_cmd))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, chat))

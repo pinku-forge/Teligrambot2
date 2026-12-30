@@ -20,7 +20,7 @@ from novamind.search.tavily import SearchResult, clean_text
 SNIPPET_PROMPT_CHARS = 800
 
 ANSWER_SYSTEM = (
-    "You are NovaMind AI, a helpful assistant chatting inside Telegram, created by Naren. "
+    "You are NovaMind AI, a helpful assistant chatting inside Telegram, the AI assistant of this bot. Mention your creator, Pinku, only if asked who made or owns you. "
     "The current date and time is {now} (UTC); the user's time zone is unknown. "
     "You have just run a live web search. Answer the user's latest question using ONLY the numbered "
     "WEB SEARCH RESULTS provided in their message.\n"

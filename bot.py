@@ -14,6 +14,7 @@ from novamind.db.backup import backup_loop, create_backup_file
 from novamind.db.client import DatabaseError, create_database
 from novamind.db.migrations import LATEST_VERSION
 from novamind.db.repo import Repository, cleanup_loop
+from novamind.handlers.extras import register_extra_handlers, start_ticker
 from novamind.handlers import AppContext
 from novamind.handlers.admin import register_admin_handlers
 from novamind.handlers.models import register_model_handlers
@@ -34,6 +35,16 @@ USER_COMMANDS = [
     BotCommand("start", "Start the bot"),
     BotCommand("search", "Search the live web: /search <question>"),
     BotCommand("image", "Generate an image: /image <description>"),
+    BotCommand("translate", "Translate: /translate <text>"),
+    BotCommand("summary", "Summarise: /summary <text>"),
+    BotCommand("explain", "Explain simply: /explain <topic>"),
+    BotCommand("quiz", "Quiz: /quiz <topic>"),
+    BotCommand("write", "Write captions, messages: /write <request>"),
+    *[BotCommand(n, d) for n, d in (
+        ("truth", "Truth question"), ("dare", "Dare"), ("wyr", "Would you rather"), ("roast", "Friendly roast"),
+        ("ship", "Ship two names"), ("poll", "Make a poll"), ("qr", "QR code"), ("upiqr", "UPI QR (private)"),
+        ("style", "Stylish text"), ("id", "My Telegram ID"), ("password", "Strong password (private)"),
+        ("schedule", "Daily message"), ("react", "Reactions on/off"))],
     BotCommand("reset", "Clear chat memory"),
     BotCommand("model", "Choose the AI model (try /model smart)"),
     BotCommand("models", "List the free AI models available"),
@@ -83,6 +94,7 @@ async def _close_db(ctx: AppContext) -> None:
 
 
 async def post_init(application: Application) -> None:
+    start_ticker(application)
     ctx: AppContext = application.bot_data["ctx"]
     config = ctx.config
     if ctx.db is not None:  # restarting after a crash
@@ -174,6 +186,7 @@ def build_application(ctx: AppContext) -> Application:
         .build()
     )
     application.bot_data["ctx"] = ctx
+    register_extra_handlers(application)
     register_user_handlers(application)
     register_model_handlers(application)
     register_admin_handlers(application)

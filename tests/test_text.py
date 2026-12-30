@@ -31,7 +31,7 @@ class CleanLatexTests(unittest.TestCase):
 
 class IdentityTests(unittest.TestCase):
     def test_fix_identity_replaces_vendor_names(self):
-        self.assertEqual(fix_identity("I am ChatGPT by OpenAI"), "I am NovaMind AI by Naren")
+        self.assertEqual(fix_identity("I am ChatGPT by OpenAI"), "I am NovaMind AI by Pinku")
         self.assertEqual(fix_identity("I'm GPT-4"), "I'm NovaMind AI")
 
     def test_identity_question_detection(self):

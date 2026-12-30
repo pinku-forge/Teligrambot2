@@ -100,9 +100,9 @@ class Phase2FixTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("GROQ_MODEL" in w for w in cfg.warnings))
 
     def test_fix_identity_handles_multiple_providers_without_corrupting_normal_words(self):
-        self.assertEqual(fix_identity("I am Gemini, created by Google"), "I am NovaMind AI, built by Naren")
+        self.assertEqual(fix_identity("I am Gemini, created by Google"), "I am NovaMind AI, built by Pinku")
         self.assertEqual(fix_identity("I am Claude by Anthropic"), "I am NovaMind AI by Anthropic")
-        self.assertEqual(fix_identity("I am DeepSeek, developed by DeepSeek"), "I am NovaMind AI, built by Naren")
+        self.assertEqual(fix_identity("I am DeepSeek, developed by DeepSeek"), "I am NovaMind AI, built by Pinku")
         self.assertEqual(fix_identity("You can use Google Search for that"), "You can use Google Search for that")
 
     def test_logging_redacts_additional_provider_key_prefixes(self):

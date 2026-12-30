@@ -1,4 +1,4 @@
-# NovaMind AI — Telegram Multi-Provider Free AI Bot (v2.5.0)
+# NovaMind AI — Telegram Multi-Provider Free AI Bot (v2.7.0)
 
 NovaMind AI is a Python Telegram assistant (`python bot.py`) built around a strict **free-only** multi-provider AI router, live Tavily web search with citation grounding, persistent Turso/SQLite memory, and automated encrypted/compressed Telegram backups.
 

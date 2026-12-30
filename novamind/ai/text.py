@@ -78,7 +78,7 @@ def fix_identity(text: str) -> str:
         (
             r"\b(?:made|created|built|developed|trained)\s+by\s+"
             r"(?:OpenAI|Google|Anthropic|Mistral(?:\s+AI)?|Meta|DeepSeek|Alibaba|Cohere|NVIDIA|xAI|Z\.ai)\b",
-            "built by Naren",
+            "built by Pinku",
         ),
         (r"\bChatGPT\b", "NovaMind AI"),
         (r"\bGPT-4\b", "NovaMind AI"),
@@ -92,7 +92,7 @@ def fix_identity(text: str) -> str:
         (r"\bQwen\b", "NovaMind AI"),
         (r"\bCommand\s+(?:A\+?|R\+?)\b", "NovaMind AI"),
         (r"\bNemotron\b", "NovaMind AI"),
-        (r"\bOpenAI\b", "Naren"),
+        (r"\bOpenAI\b", "Pinku"),
     )
     for pattern, replacement in replacements:
         text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
