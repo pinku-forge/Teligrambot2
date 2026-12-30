@@ -25,12 +25,12 @@ async def save(repo, key):
     await repo.set_meta(key, json.dumps(_cache[key]))
 
 
-async def persona(repo, user_id):
+async def persona(repo, user_id, private=False):
     u = await data(repo, f"u:{user_id}")
     extra = [MODES.get(u.get("mode"), "")]
     if u.get("lang") in LANGS:
         extra.append(f"Reply in {LANGS[u['lang']]}.")
-    if u.get("notes"):
+    if private and u.get("notes"):  # personal notes never reach group replies
         extra.append("Facts the user asked you to remember: " + "; ".join(u["notes"]))
     return " " + " ".join(e for e in extra if e)
 
@@ -150,6 +150,9 @@ async def watch(update, context):
         await msg.reply_text("Welcome back, AFK hata diya.")
     if chat.type == "private":
         return
+    from novamind.handlers.menu import clean_group
+
+    await clean_group(context.bot, chat.id)
     if msg.reply_to_message and msg.reply_to_message.from_user:
         other = msg.reply_to_message.from_user
         away = (await data(repo, f"u:{other.id}")).get("afk")

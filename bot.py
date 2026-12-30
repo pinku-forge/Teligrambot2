@@ -17,6 +17,8 @@ from novamind.db.repo import Repository, cleanup_loop
 from novamind.handlers.extras import register_extra_handlers, start_ticker
 from novamind.handlers import AppContext
 from novamind.handlers.group import register_group_handlers
+from novamind.handlers.menu import set_menus
+from novamind.handlers.more import register_more_handlers
 from novamind.handlers.admin import register_admin_handlers
 from novamind.handlers.models import register_model_handlers
 from novamind.handlers.user import register_user_handlers
@@ -49,7 +51,8 @@ USER_COMMANDS = [
         ("warn", "Warn (admin, reply)"), ("mute", "Mute (admin, reply)"), ("unmute", "Unmute (admin)"),
         ("kick", "Kick (admin)"), ("ban", "Ban (admin)"), ("filter", "Auto reply (admin)"), ("welcome", "Welcome on/off"),
         ("antispam", "Anti-spam on/off"), ("captcha", "Captcha on/off"), ("report", "Alert admins"), ("top", "Today's top chatters"),
-        ("tagall", "Tag members (admin)"), ("remind", "Set a reminder"), ("sticker", "Photo to sticker"), ("afk", "Away status"),
+        ("tagall", "Tag members (admin)"), ("whisper", "Secret message"), ("lock", "Lock link/sticker/forward"),
+        ("unlock", "Unlock"), ("antiraid", "Anti-raid on/off"), ("remind", "Set a reminder"), ("sticker", "Photo to sticker"), ("afk", "Away status"),
         ("mode", "Chat style"), ("lang", "Language"), ("remember", "Remember a fact"), ("forget", "Forget facts"), ("mydata", "My saved data"))],
     BotCommand("reset", "Clear chat memory"),
     BotCommand("model", "Choose the AI model (try /model smart)"),
@@ -142,7 +145,7 @@ async def post_init(application: Application) -> None:
         logger.error("AI router start-up problem: %s: %s", type(exc).__name__, redact(str(exc)))
 
     try:
-        await application.bot.set_my_commands(USER_COMMANDS)
+        await set_menus(application.bot, USER_COMMANDS)
         if config.admin_id is not None:
             await application.bot.set_my_commands(
                 ADMIN_COMMANDS, scope=BotCommandScopeChat(config.admin_id)
@@ -192,6 +195,7 @@ def build_application(ctx: AppContext) -> Application:
         .build()
     )
     application.bot_data["ctx"] = ctx
+    register_more_handlers(application)
     register_group_handlers(application)
     register_extra_handlers(application)
     register_user_handlers(application)

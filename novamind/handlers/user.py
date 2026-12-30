@@ -42,6 +42,7 @@ HELP_TEXT = (
     "/schedule 09:00 <message> - daily message\n"
     "/react on|off - emoji reactions\n"
     "Group: /rules /setrules /welcome /warn /mute /unmute /kick /ban /filter /filters /stopfilter /antispam /captcha /report /top /tagall\n"
+    "/whisper /lock /unlock /antiraid - group; send a PDF for a summary (it goes to Google)\n"
     "Personal: /mode /lang /remember /forget /mydata /afk /remind /sticker\n"
     "Voice note or photo - I can understand them (voice is sent to Groq, photos to Google; do not send ID or bank photos)\n"
     "/reset - clear my memory of this chat\n"
@@ -243,7 +244,7 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
                 text, history, user_id=user_id, chat_id=chat_id, pref=pref, force=force_search
             )
         if outcome is None or outcome.kind not in (ANSWER, FAILED):
-            messages = [{"role": "system", "content": SYSTEM_PROMPT + await persona(ctx.repo, user_id)}] + history
+            messages = [{"role": "system", "content": SYSTEM_PROMPT + await persona(ctx.repo, user_id, chat_obj.type == "private")}] + history
             messages.append({"role": "user", "content": text})
             if ctx.ai is None:
                 ai = AIResult(error="No AI provider is configured.")

@@ -1,5 +1,5 @@
 """Fun tools, reactions, scheduled messages, voice notes and photos."""
-import asyncio, base64, hashlib, io, json, logging, os, random, secrets, string
+import asyncio, base64, hashlib, io, json, logging, os, random, re, secrets, string
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from urllib.parse import quote
@@ -109,15 +109,30 @@ async def react_cmd(update, context):
 
 async def react(update, context):
     msg = update.effective_message
-    text = (msg.text or "").lower() if msg else ""
-    for words, emoji in ((("haha", "lol", "😂", "🤣"), "😁"), (("thank", "shukriya", "love"), "❤"), (("congrat", "badhai", "happy birthday"), "🎉")):
-        if any(w in text for w in words):
-            if random.random() < 0.35 and update.effective_chat.id not in await _load(get_ctx(context).repo, "react_off"):
-                try:
-                    await msg.set_reaction(emoji)
-                except Exception as exc:
-                    logger.info("Reaction not set: %s", type(exc).__name__)
-            return
+    if not msg or not msg.text:
+        return
+    text = msg.text.lower()
+    asked = "react karo" in text or "react kar do" in text
+    emoji = "👍" if asked else None
+    for words, choice in (
+        (("haha", "lol", "lmao", "😂", "🤣"), "😁"),
+        (("thank", "shukriya", "dhanyavad", "love", "good morning", "good night"), "❤"),
+        (("congrat", "badhai", "happy birthday"), "🎉"),
+        (("mast", "sahi hai", "awesome", "kamaal", "zabardast"), "🔥"),
+        (("sad", "dukhi", "miss you"), "😢"),
+    ):
+        if any(re.search(rf"(?<![a-z]){re.escape(w)}", text) for w in words):
+            emoji = choice
+            break
+    if not emoji or (not asked and random.random() >= 0.6):
+        return
+    if update.effective_chat.id in await _load(get_ctx(context).repo, "react_off"):
+        return
+    target = msg.reply_to_message if asked and msg.reply_to_message else msg
+    try:
+        await target.set_reaction(emoji)
+    except Exception as exc:
+        logger.info("Reaction not set: %s", type(exc).__name__)
 
 
 async def schedule(update, context):
@@ -190,8 +205,8 @@ def transcribe(audio, key):
     return r.json()["text"].strip()
 
 
-def look(image, question, key):
-    body = {"contents": [{"parts": [{"text": question}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(image).decode()}}]}]}
+def look(image, question, key, mime="image/jpeg"):
+    body = {"contents": [{"parts": [{"text": question}, {"inline_data": {"mime_type": mime, "data": base64.b64encode(image).decode()}}]}]}
     for model in [m.model_id for m in STATIC_MODELS if m.provider == "gemini"]:  # verified free models only
         r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                           headers={"x-goog-api-key": key}, json=body, timeout=60)
