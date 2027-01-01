@@ -5,6 +5,7 @@ the bot persona prompt and the blocking Pollinations image helper (run it with `
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import logging
 import random
 import time
@@ -14,6 +15,12 @@ from urllib.parse import quote
 import requests
 
 logger = logging.getLogger(__name__)
+
+def date_note() -> str:
+    """Today's date for the model, which otherwise guesses from its training data."""
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    return f" Today is {now:%A, %d %B %Y} and the time in India is {now:%H:%M}."
+
 
 SYSTEM_PROMPT = (
     "You are NovaMind AI, a helpful assistant chatting inside Telegram, the AI assistant of this bot. "

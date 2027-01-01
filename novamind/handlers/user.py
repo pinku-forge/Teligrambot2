@@ -11,7 +11,7 @@ from telegram import Update
 from telegram.constants import ChatAction
 from telegram.ext import CommandHandler, ContextTypes, MessageHandler, filters
 
-from novamind.ai.groq import SYSTEM_PROMPT, fetch_image
+from novamind.ai.groq import SYSTEM_PROMPT, date_note, fetch_image
 from novamind.ai.images import create_image, enhance_prompt
 from novamind.handlers.group import persona
 from novamind.ai.text import IDENTITY_Q, clean_latex, fix_identity, split_message
@@ -245,7 +245,7 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
                 text, history, user_id=user_id, chat_id=chat_id, pref=pref, force=force_search
             )
         if outcome is None or outcome.kind not in (ANSWER, FAILED):
-            messages = [{"role": "system", "content": SYSTEM_PROMPT + await persona(ctx.repo, user_id, chat_obj.type == "private")}] + history
+            messages = [{"role": "system", "content": SYSTEM_PROMPT + date_note() + await persona(ctx.repo, user_id, chat_obj.type == "private")}] + history
             messages.append({"role": "user", "content": text})
             if ctx.ai is None:
                 ai = AIResult(error="No AI provider is configured.")
@@ -343,7 +343,7 @@ async def task_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
     text = text[: ctx.config.max_input_chars]
     messages = [
-        {"role": "system", "content": f"{SYSTEM_PROMPT} Current task: {instruction}"},
+        {"role": "system", "content": f"{SYSTEM_PROMPT}{date_note()} Current task: {instruction}"},
         {"role": "user", "content": text},
     ]
     stop = asyncio.Event()

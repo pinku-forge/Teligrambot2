@@ -189,6 +189,12 @@ class SearchService:
                 searched=not reused,
             )
 
+        if "NO_INFO" in reply:  # nothing useful found: say so briefly, without unrelated links
+            return SearchOutcome(
+                ANSWER, text="Iske baare mein pakki jaankari nahi mili.", sources_html="", sources_plain="",
+                query=query, searched=not reused,
+            )
+
         final_text, cited = finalize_answer(reply, results)
         if not final_text:
             return _failed("I couldn't turn the search results into a reliable answer." + MSG_FAIL_SUFFIX)
@@ -222,7 +228,7 @@ class SearchService:
         decision = None if error else router.parse_router_output(raw, text)
         if decision is None:
             logger.info("Search router unavailable or unusable; using keyword heuristics")
-            return guess if router.looks_live(text) else Decision("none", source="heuristic")
+            return guess if router.strong_live(text) else Decision("none", source="heuristic")
         if decision.action == "none" and router.strong_live(text):
             return Decision("search", guess.query, guess.topic, guess.time_range, "override")
         return decision

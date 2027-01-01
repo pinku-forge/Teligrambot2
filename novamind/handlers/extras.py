@@ -7,7 +7,7 @@ from urllib.parse import quote
 import requests
 from telegram.ext import CommandHandler, MessageHandler, filters
 
-from novamind.ai.groq import SYSTEM_PROMPT
+from novamind.ai.groq import SYSTEM_PROMPT, date_note
 from novamind.handlers import get_ctx
 from novamind.providers.catalog import STATIC_MODELS
 
@@ -243,7 +243,7 @@ async def media(update, context):
         data = bytes(await (await item.get_file()).download_as_bytearray())
         if voice:
             said = await asyncio.to_thread(transcribe, data, key)
-            result = await ctx.ai.complete([{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": said}], user_id=user.id)
+            result = await ctx.ai.complete([{"role": "system", "content": SYSTEM_PROMPT + date_note()}, {"role": "user", "content": said}], user_id=user.id)
             answer = result.text
         else:
             question = (msg.caption or "").replace(f"@{context.bot.username}", "").strip() or "Is photo ko aasan Hinglish mein samjhao."

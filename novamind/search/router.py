@@ -50,10 +50,13 @@ _LIVE = re.compile(
 # Narrow and high-precision: overrides a router "none".
 _STRONG = re.compile(
     r"\b(scores?|scorecard|live score|weather|forecast|temperature|news|headlines?|breaking|ipl|"
-    r"today'?s|tonight|right now|latest|share price|stock price|sensex|nifty|bitcoin price|exchange rate|"
-    r"who won|mausam|aaj ka|aaj ki|abhi|khabar|taaza|bhav|kaun jeeta)\b",
+    r"share price|stock price|sensex|nifty|bitcoin price|exchange rate|"
+    r"who won|mausam|khabar|bhav|kaun jeeta)\b",
     re.IGNORECASE,
 )
+
+# The user asks for a search in words.
+_ASKED = re.compile(r"\b(search kar\w*|google kar\w*|internet (pe|par|se)|search (the )?(web|internet|online))\b", re.IGNORECASE)
 
 _NEWS_WORDS = re.compile(
     r"\b(news|headlines?|breaking|scores?|scorecard|match(es)?|ipl|cricket|election|khabar|samachar|kaun jeeta)\b",
@@ -77,7 +80,7 @@ def looks_live(text: str) -> bool:
 
 
 def strong_live(text: str) -> bool:
-    return bool(_STRONG.search(text))
+    return bool(_STRONG.search(text) or _ASKED.search(text))
 
 
 def fallback_decision(text: str, source: str = "heuristic") -> Decision:
@@ -102,10 +105,11 @@ ROUTER_SYSTEM = (
     "Rules:\n"
     '- "search": anything that depends on current or recent facts: news, sports scores and schedules, '
     "weather, prices, stocks, crypto, exchange rates, who currently holds an office, product releases "
-    "and specs, events, dates that may have changed, or facts you could easily get wrong.\n"
+    "and specs, and events that may have changed, or when the user asks you to search.\n"
     '- "reuse": ONLY when the previous search results listed below already answer this follow-up.\n'
     '- "none": greetings, chit-chat, coding, math, writing, translation, advice, and explanations of '
-    "timeless concepts.\n"
+    "timeless concepts, today's date or time, and questions about you, your creator or the people chatting. "
+    "If unsure, choose none.\n"
     "- Rewrite follow-ups into standalone queries using the conversation (resolve 'it', 'they', "
     "'that match'). Keep names and dates in the query.\n"
     '- topic: "news" for news, sports and events; "finance" for stocks, crypto and currency; else "general".\n'
