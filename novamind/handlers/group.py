@@ -88,7 +88,17 @@ async def group_cmd(update, context):
         return await msg.reply_text("Ye sirf group admin kar sakta hai.")
     if name == "setrules":
         g["rules"] = arg[:2000]
-    elif name in ("welcome", "antispam", "captcha"):
+    elif name in ("setwelcome", "setbye"):
+        template = _template(msg)
+        if not template or len(template) > 1500:
+            return await msg.reply_text(f"Usage: /{name} <message>\n{{name}} aur {{group}} use kar sakte ho (max 1500 letters).")
+        try:  # the preview also proves Telegram accepts the formatting
+            await msg.reply_text(_fill(template, user.first_name, chat.title), parse_mode="HTML")
+        except Exception:
+            return await msg.reply_text("HTML tag mein galti hai, save nahi kiya. Har tag band karo, jaise <b>text</b>.")
+        g["welcome_text" if name == "setwelcome" else "bye_text"] = template
+        g["welcome" if name == "setwelcome" else "goodbye"] = True
+    elif name in ("welcome", "goodbye", "antispam", "captcha"):
         if arg not in ("on", "off"):
             return await msg.reply_text(f"Usage: /{name} on|off")
         g[name] = arg == "on"
@@ -204,7 +214,32 @@ async def joined(update, context):
             except Exception as exc:
                 logger.warning("Captcha failed: %s", type(exc).__name__)
         if g.get("welcome"):
-            await msg.reply_text(f"Welcome {m.first_name}! 👋\n{g.get('rules', '')}")
+            if g.get("welcome_text"):
+                await msg.reply_text(_fill(g["welcome_text"], m.first_name, chat.title), parse_mode="HTML")
+            else:
+                await msg.reply_text(f"Welcome {m.first_name}! 👋\n{g.get('rules', '')}")
+
+
+def _template(msg):
+    """Typed HTML tags are used as written; otherwise Telegram's own bold/italic formatting is kept."""
+    typed = re.search(r"</?(b|strong|i|em|u|s|code|pre|a|blockquote|tg-spoiler)\b", msg.text)
+    parts = (msg.text if typed else msg.text_html).split(maxsplit=1)
+    return parts[1].strip() if len(parts) > 1 else ""
+
+
+def _fill(template, name, group):
+    return template.replace("{name}", html.escape(name)).replace("{group}", html.escape(group or ""))
+
+
+async def left(update, context):
+    msg, chat = update.effective_message, update.effective_chat
+    member = msg.left_chat_member
+    if not member or member.is_bot:
+        return
+    g = await data(get_ctx(context).repo, f"g:{chat.id}")
+    if g.get("goodbye"):
+        default = "{name} group chhod ke chale gaye. Bye! 👋"
+        await msg.reply_text(_fill(g.get("bye_text") or default, member.first_name, chat.title), parse_mode="HTML")
 
 
 async def captcha_ok(update, context):
@@ -339,7 +374,7 @@ async def broadcast(update, context):
 
 
 GROUP_COMMANDS = ["rules", "setrules", "welcome", "warn", "mute", "unmute", "kick", "ban", "filter", "filters",
-                  "stopfilter", "antispam", "captcha", "report", "top", "tagall"]
+                  "stopfilter", "antispam", "captcha", "report", "top", "tagall", "setwelcome", "setbye", "goodbye"]
 PERSONAL_COMMANDS = ["mode", "lang", "remember", "forget", "mydata", "afk"]
 
 
@@ -350,6 +385,7 @@ def register_group_handlers(application):
         application.add_handler(CommandHandler(name, fn))
     application.add_handler(CallbackQueryHandler(captcha_ok, pattern=r"^cap:\d+$"))
     application.add_handler(MessageHandler(filters.StatusUpdate.NEW_CHAT_MEMBERS, joined))
+    application.add_handler(MessageHandler(filters.StatusUpdate.LEFT_CHAT_MEMBER, left))
     application.add_handler(MessageHandler(~filters.COMMAND & ~filters.StatusUpdate.ALL, watch), group=2)
 
 

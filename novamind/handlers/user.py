@@ -43,6 +43,7 @@ HELP_TEXT = (
     "/react on|off - emoji reactions\n"
     "Group: /rules /setrules /welcome /warn /mute /unmute /kick /ban /filter /filters /stopfilter /antispam /captcha /report /top /tagall\n"
     "/whisper /lock /unlock /antiraid - group; send a PDF for a summary (it goes to Google)\n"
+    "/setwelcome /setbye <message> (use {name} and {group}), /welcome /goodbye on|off - group admin\n"
     "Personal: /mode /lang /remember /forget /mydata /afk /remind /sticker\n"
     "Voice note or photo - I can understand them (voice is sent to Groq, photos to Google; do not send ID or bank photos)\n"
     "/reset - clear my memory of this chat\n"
@@ -306,7 +307,7 @@ TASKS = {
     "truth": ("", "Give one fun, clean truth question for a friends group, in Hinglish."),
     "dare": ("", "Give one safe, harmless, clean dare that can be done in a chat group, in Hinglish."),
     "wyr": ("", "Give one fun 'would you rather' question in Hinglish with two options."),
-    "roast": ("<name>", "Write a short playful roast of this person in Hinglish. No slurs, no abuse, nothing about body, caste, religion, gender, family or other personal traits."),
+    "roast": ("<name>", "Write a short roast of this person in Hinglish, as sharp as the style asked for. No slurs, no abuse, nothing about body, caste, religion, gender, family or other personal traits."),
     "poll": ("<topic>", "Make a poll about this topic. Reply with exactly 5 plain lines: the question, then 4 short options. No numbering."),
 }
 
@@ -328,7 +329,7 @@ async def task_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         original = quoted.text or quoted.caption or ""
         text = f"{text}\n\n{original}".strip() if original else text
     if name == "roast" and quoted is not None and quoted.from_user is not None:
-        text = quoted.from_user.first_name
+        text = f"{quoted.from_user.first_name}. Style asked: {parts[1] if len(parts) > 1 else 'normal'}"
     if not text and not usage:
         text = name
     if not text:
