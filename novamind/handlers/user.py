@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from datetime import datetime, timezone
 import logging
 import re
@@ -12,8 +13,9 @@ from telegram.constants import ChatAction
 from telegram.ext import CommandHandler, ContextTypes, MessageHandler, filters
 
 from novamind.ai.groq import SYSTEM_PROMPT, date_note, fetch_image
-from novamind.ai.images import create_image, enhance_prompt
-from novamind.handlers.group import persona
+from novamind.ai.images import create_image, enhance_prompt, failure_message
+from novamind.handlers.group import is_admin, persona
+from novamind.chat_context import GROUP_NOTE, label, script_note
 from novamind.ai.text import IDENTITY_Q, clean_latex, fix_identity, split_message
 from novamind.db.client import DatabaseError
 from novamind.handlers import AppContext, get_ctx
@@ -142,6 +144,9 @@ async def reset_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat = update.effective_chat
     if msg is None or chat is None:
         return
+    if chat.type in ("group", "supergroup") and not await is_admin(chat, update.effective_user.id):
+        await msg.reply_text("Group ki chat memory sirf admin reset kar sakta hai.")
+        return
     try:
         await ctx.repo.clear_history(chat.id)
     except DatabaseError as exc:
@@ -233,6 +238,14 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
         return
 
     history = await _history(ctx, chat_id)
+    # In groups the model and the saved history need to know who said what.
+    said, group_note = text, ""
+    if chat_obj.type in ("group", "supergroup"):
+        quoted = msg.reply_to_message
+        author = quoted.from_user if quoted else None
+        said = label(text, user.first_name, "you (the bot)" if author and author.id == context.bot.id else getattr(author, "first_name", ""),
+                     (getattr(quoted, "text", None) or getattr(quoted, "caption", None) or "") if quoted else "")
+        group_note = GROUP_NOTE
     pref = await _pref(ctx, user_id)
 
     outcome = None
@@ -245,8 +258,8 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
                 text, history, user_id=user_id, chat_id=chat_id, pref=pref, force=force_search
             )
         if outcome is None or outcome.kind not in (ANSWER, FAILED):
-            messages = [{"role": "system", "content": SYSTEM_PROMPT + date_note() + await persona(ctx.repo, user_id, chat_obj.type == "private")}] + history
-            messages.append({"role": "user", "content": text})
+            messages = [{"role": "system", "content": SYSTEM_PROMPT + date_note() + group_note + script_note(text) + await persona(ctx.repo, user_id, chat_obj.type == "private")}] + history
+            messages.append({"role": "user", "content": said})
             if ctx.ai is None:
                 ai = AIResult(error="No AI provider is configured.")
             else:
@@ -276,8 +289,8 @@ async def _respond(update: Update, context: Any, text: str, *, force_search: boo
         notice = ai.notice or ""
 
     # Remember the exchange: RAM now, database in the background (never delays the reply).
-    ctx.repo.remember_exchange(chat_id, text, reply)
-    ctx.spawn(_persist_exchange(ctx, chat_id, user_id, text, reply), "persist-exchange")
+    ctx.repo.remember_exchange(chat_id, said, reply)
+    ctx.spawn(_persist_exchange(ctx, chat_id, user_id, said, reply), "persist-exchange")
 
     suffix = f"\n\n{notice}" if notice else ""
     if searched:
@@ -407,7 +420,8 @@ async def generate_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     try:
         detailed = await enhance_prompt(ctx.ai, prompt, user.id)
         image_bytes, error = await asyncio.to_thread(
-            create_image, detailed, config, getattr(ctx.ai, "tracker", None), fetch_image, asyncio.get_running_loop()
+            create_image, detailed, config, getattr(ctx.ai, "tracker", None),
+            partial(fetch_image, attempts=1, timeout=20.0), asyncio.get_running_loop()
         )
     finally:
         stop.set()
@@ -418,7 +432,7 @@ async def generate_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             _image_usage[user.id] -= 1
         logger.warning("Image generation failed: %s", error)
         ctx.spawn(_bump(ctx, "errors"), "count-error")
-        await status.edit_text("Sorry, image generation failed. Try again in a minute.")
+        await status.edit_text(failure_message(error))
         return
 
     try:

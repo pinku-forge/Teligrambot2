@@ -252,7 +252,7 @@ async def media(update, context):
             raise ValueError("empty")
     except Exception as exc:
         logger.warning("Media failed: %s", type(exc).__name__)
-        return await msg.reply_text("Samajh nahi paaya, thodi der baad dobara bhejo.")
+        return await msg.reply_text(f"{'Voice note' if voice else 'Photo'} samajh nahi paaya, thodi der baad dobara bhejo.")
     ctx.repo.remember_exchange(chat.id, said, answer)
     await msg.reply_text(answer[:4000])
 

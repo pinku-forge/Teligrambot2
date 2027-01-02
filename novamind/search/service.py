@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
+from novamind.chat_context import asks_date_or_time
 from novamind.config import Config
 from novamind.db.client import DatabaseError
 from novamind.logging_setup import redact
@@ -149,7 +150,7 @@ class SearchService:
     async def _handle(
         self, text: str, history: List[Dict[str, str]], user_id: int, chat_id: int, pref: UserPref, force: bool
     ) -> SearchOutcome:
-        if not force and (router.is_trivial(text) or len(text) > router.MAX_ROUTED_CHARS):
+        if not force and (router.is_trivial(text) or asks_date_or_time(text) or len(text) > router.MAX_ROUTED_CHARS):
             return SearchOutcome(NONE)
 
         decision = await self._decide(text, history, chat_id, user_id, force)
@@ -189,6 +190,8 @@ class SearchService:
                 searched=not reused,
             )
 
+        if "NO_INFO" in reply and not force:  # let the normal chat model answer instead
+            return SearchOutcome(NONE)
         if "NO_INFO" in reply:  # nothing useful found: say so briefly, without unrelated links
             return SearchOutcome(
                 ANSWER, text="Iske baare mein pakki jaankari nahi mili.", sources_html="", sources_plain="",

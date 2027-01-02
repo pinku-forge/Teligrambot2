@@ -16,6 +16,7 @@ from novamind.db.migrations import LATEST_VERSION
 from novamind.db.repo import Repository, cleanup_loop
 from novamind.handlers.extras import register_extra_handlers, start_ticker
 from novamind.handlers import AppContext
+from novamind.update_order import ChatOrderedProcessor
 from novamind.handlers.group import register_group_handlers
 from novamind.handlers.menu import set_menus
 from novamind.handlers.more import register_more_handlers
@@ -192,6 +193,7 @@ def build_application(ctx: AppContext) -> Application:
         Application.builder()
         .token(ctx.config.telegram_token)
         .post_init(post_init)
+        .concurrent_updates(ChatOrderedProcessor())
         .post_shutdown(post_shutdown)
         .build()
     )

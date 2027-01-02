@@ -16,7 +16,8 @@ LANGS = {"hindi": "Hindi", "odia": "Odia", "english": "English"}
 
 async def data(repo, key):
     if key not in _cache:
-        _cache[key] = json.loads(await repo.get_meta(key) or "{}")
+        loaded = json.loads(await repo.get_meta(key) or "{}")
+        _cache.setdefault(key, loaded)  # another chat may have loaded it while we waited
     return _cache[key]
 
 

@@ -179,7 +179,7 @@ class UserHandlerTests(unittest.IsolatedAsyncioTestCase):
             mention = FakeMessage("@NovaBot what is 2+2?", group)
             await user_handlers.chat(make_update(mention), make_context(ctx))
             self.assertEqual(ask.call_count, 1)
-            self.assertEqual(ask.call_args.args[2][-1]["content"], "what is 2+2?")
+            self.assertEqual(ask.call_args.args[2][-1]["content"], "Asha: what is 2+2?")  # groups keep the speaker
 
             bot_msg = SimpleNamespace(from_user=SimpleNamespace(id=BOT_ID))
             reply = FakeMessage("and 3+3?", group, reply_to=bot_msg)

@@ -26,7 +26,7 @@ ENHANCE_PROMPT = (
     "at most 70 words. Keep their subject, colours, setting and style. If they name no style, make it a realistic "
     "photograph with natural light, true textures and a named camera lens. Unless they ask for more, show exactly "
     "one main subject, fully in frame, seen from one clear and simple angle. Vehicles: one complete vehicle, "
-    "correct wheels, small logo in its real place. Add no written text. Reply with the prompt only."
+    "correct wheels, small logo in its real place. If the request is about an occasion or festival, make it the clear centre (for New Year: fireworks, decorations, celebration) and do not add a person unless asked. Add written text only if the user names the words or year to show. Reply with the prompt only."
 )
 
 
@@ -36,7 +36,7 @@ async def enhance_prompt(ai, prompt: str, user_id: int) -> str:
         return prompt
     messages = [{"role": "system", "content": ENHANCE_PROMPT}, {"role": "user", "content": prompt}]
     try:
-        result = await ai.complete(messages, user_id=user_id, purpose="router", max_tokens=500, timeout=12.0)
+        result = await ai.complete(messages, user_id=user_id, purpose="router", max_tokens=500, timeout=8.0)
     except Exception as exc:
         logger.warning("Prompt enhancement failed: %s", type(exc).__name__)
         return prompt
@@ -49,7 +49,7 @@ async def enhance_prompt(ai, prompt: str, user_id: int) -> str:
 Result = Tuple[Optional[bytes], Optional[str]]
 
 
-def fetch_cloudflare_image(prompt: str, token: str, account: str, model: str, *, timeout: float = 60.0) -> Result:
+def fetch_cloudflare_image(prompt: str, token: str, account: str, model: str, *, timeout: float = 30.0) -> Result:
     """One blocking request (run it with ``asyncio.to_thread``). Returns (bytes, None) or (None, why)."""
     url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}"
     if "flux-2" in model:  # FLUX.2 models only accept multipart form data
@@ -79,6 +79,7 @@ def _cloudflare_room(tracker, spec, neurons: int) -> bool:
 
 def create_image(prompt: str, config, tracker, fallback: Callable[[str], Result], loop=None) -> Result:
     """Blocking. Try Cloudflare when configured and within quota, otherwise use ``fallback``."""
+    reasons = []
     creds = config.provider_credentials.get("cloudflare") or {}
     token, account = creds.get("CLOUDFLARE_API_TOKEN"), creds.get("CLOUDFLARE_ACCOUNT_ID")
     if token and account and "cloudflare" not in config.ai_disabled_providers:
@@ -87,10 +88,12 @@ def create_image(prompt: str, config, tracker, fallback: Callable[[str], Result]
             spec, neurons = replace(base, model_id=model), CF_IMAGE_NEURONS[model]
             if not _cloudflare_room(tracker, spec, neurons):
                 logger.info("Cloudflare free allowance not available for %s", model)
+                reasons.append("quota")
                 continue
             image, error = fetch_cloudflare_image(prompt, token, account, model)
             if not image:
                 logger.warning("Cloudflare image failed with %s (%s)", model, error)
+                reasons.append(error or "")
                 continue
             logger.info("Image made with %s", model)
             if tracker is not None:
@@ -98,4 +101,19 @@ def create_image(prompt: str, config, tracker, fallback: Callable[[str], Result]
                 # The tracker saves usage with asyncio tasks, so record on the event loop.
                 loop.call_soon_threadsafe(record) if loop else record()
             return image, None
-    return fallback(prompt)
+    image, error = fallback(prompt)
+    if image:
+        return image, None
+    return None, "; ".join([*reasons, error or ""])
+
+
+def failure_message(error: Optional[str]) -> str:
+    """Tell the user what went wrong, without internal details."""
+    error = error or ""
+    if "quota" in error or "429" in error:
+        return "Aaj ka free image quota ya limit poori ho gayi hai. Thodi der baad ya kal try karo."
+    if "HTTP 400" in error:
+        return "Is prompt pe image nahi ban payi (shayad blocked hai). Shabd badal ke try karo."
+    if "Timeout" in error:
+        return "Image server bahut slow hai, time out ho gaya. Ek minute baad try karo."
+    return "Image generation failed: service abhi kaam nahi kar rahi. Thodi der baad try karo."
